@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= typeof title !== 'undefined' ? title + ' - ' : '' %><%= appName %></title>
+  
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+  
+  <style>
+    :root {
+      --primary-color: #0d6efd;
+      --secondary-color: #6c757d;
+      --success-color: #198754;
+      --danger-color: #dc3545;
+      --warning-color: #ffc107;
+    }
+    
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    
+    .navbar-brand {
+      font-weight: 600;
+      font-size: 1.3rem;
+    }
+    
+    .main-content {
+      margin-top: 76px;
+      padding: 20px;
+    }
+    
+    .card {
+      box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+      border: none;
+      border-radius: 0.5rem;
+    }
+    
+    .card-header {
+      background-color: #f8f9fa;
+      border-bottom: 2px solid #dee2e6;
+      font-weight: 600;
+    }
+    
+    .badge-role {
+      font-size: 0.85rem;
+      padding: 0.35em 0.65em;
+    }
+    
+    .table-hover tbody tr:hover {
+      background-color: rgba(0, 0, 0, 0.025);
+    }
+    
+    .btn-action {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.875rem;
+    }
+    
+    .status-badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 0.25rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+    
+    .status-idle { background-color: #d1ecf1; color: #0c5460; }
+    .status-operation { background-color: #f8d7da; color: #721c24; }
+    .status-cleaning { background-color: #fff3cd; color: #856404; }
+    
+    .room-card {
+      transition: transform 0.2s;
+    }
+    
+    .room-card:hover {
+      transform: translateY(-5px);
+    }
+  </style>
+  
+  <% if (typeof customStyles !== 'undefined') { %>
+    <%- customStyles %>
+  <% } %>
+</head>
+<body>
+  <% if (user) { %>
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/dashboard">
+        <i class="bi bi-hospital"></i> <%= appName %>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto">
+          <% if (user.roles.includes('MEDECIN') || user.roles.includes('ADMIN')) { %>
+          <li class="nav-item">
+            <a class="nav-link <%= currentPath.startsWith('/medical') ? 'active' : '' %>" href="/medical/patients">
+              <i class="bi bi-heart-pulse"></i> Patients
+            </a>
+          </li>
+          <% } %>
+          
+          <% if (user.roles.includes('ADMIN') || user.roles.includes('DIRECTION')) { %>
+          <li class="nav-item">
+            <a class="nav-link <%= currentPath.startsWith('/personnel') ? 'active' : '' %>" href="/personnel/users">
+              <i class="bi bi-people"></i> Personnel
+            </a>
+          </li>
+          <% } %>
+          
+          <% if (user.roles.includes('MEDECIN') || user.roles.includes('SECURITE') || user.roles.includes('ADMIN')) { %>
+          <li class="nav-item">
+            <a class="nav-link <%= currentPath.startsWith('/personnel/rooms') ? 'active' : '' %>" href="/personnel/rooms">
+              <i class="bi bi-door-open"></i> Salles
+            </a>
+          </li>
+          <% } %>
+          
+          <% if (user.roles.includes('SECURITE') || user.roles.includes('DIRECTION')) { %>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle <%= currentPath.startsWith('/audit') ? 'active' : '' %>" href="#" id="auditDropdown" role="button" data-bs-toggle="dropdown">
+              <i class="bi bi-shield-check"></i> Audit
+            </a>
+            <ul class="dropdown-menu" aria-labelledby="auditDropdown">
+              <li><a class="dropdown-item" href="/audit/personnel">Audit Personnel</a></li>
+              <% if (user.roles.includes('DIRECTION')) { %>
+              <li><a class="dropdown-item" href="/audit/medical">Audit Médical</a></li>
+              <% } %>
+              <li><a class="dropdown-item" href="/personnel/access-log">Logs d'Accès</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="/audit/export?type=personnel">
+                <i class="bi bi-download"></i> Exporter
+              </a></li>
+            </ul>
+          </li>
+          <% } %>
+        </ul>
+        
+        <ul class="navbar-nav">
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+              <i class="bi bi-person-circle"></i> <%= user.displayName || user.username %>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+              <li><div class="dropdown-item-text">
+                <% user.roles.forEach(role => { %>
+                  <span class="badge bg-primary me-1"><%= role %></span>
+                <% }); %>
+              </div></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="/logout">
+                <i class="bi bi-box-arrow-right"></i> Déconnexion
+              </a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+  <% } %>
+
+  <!-- Contenu principal -->
+  <div class="<%= user ? 'main-content' : '' %>">
+    <%- body %>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  
+  <% if (typeof customScripts !== 'undefined') { %>
+    <%- customScripts %>
+  <% } %>
+</body>
+</html>
+
+
+
+

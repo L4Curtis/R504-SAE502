@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Salles - <%= appName %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .card { box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); border: none; }
+    .room-card { transition: transform 0.2s; }
+    .room-card:hover { transform: translateY(-5px); }
+    .status-idle { background-color: #d1ecf1; color: #0c5460; padding: 0.25rem 0.75rem; border-radius: 0.25rem; }
+    .status-operation { background-color: #f8d7da; color: #721c24; padding: 0.25rem 0.75rem; border-radius: 0.25rem; }
+    .status-cleaning { background-color: #fff3cd; color: #856404; padding: 0.25rem 0.75rem; border-radius: 0.25rem; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar', { user }) %>
+  <div class="container mt-5 pt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h1 class="text-white"><i class="bi bi-door-open"></i> État des Salles</h1>
+      <% if (user.roles.includes('ADMINISTRATEUR')) { %>
+      <button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#addRoomModal">
+        <i class="bi bi-plus-circle"></i> Ajouter une salle
+      </button>
+      <% } %>
+    </div>
+    <div class="row g-4">
+      <% rooms.forEach(room => { %>
+      <div class="col-md-6 col-lg-4">
+        <div class="card room-card h-100">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+              <h4><i class="bi bi-building"></i> <%= room.code %></h4>
+              <% if (room.mode === 'IDLE') { %>
+                <span class="status-idle">LIBRE</span>
+              <% } else if (room.mode === 'OPERATION') { %>
+                <span class="status-operation">OPÉRATION</span>
+              <% } else { %>
+                <span class="status-cleaning">NETTOYAGE</span>
+              <% } %>
+            </div>
+            <p class="text-muted mb-2"><small><i class="bi bi-clock"></i> <%= new Date(room.set_at).toLocaleString('fr-FR') %></small></p>
+            <% if (room.set_by_nom) { %>
+            <p class="text-muted mb-3"><small><i class="bi bi-person"></i> <%= room.set_by_prenom %> <%= room.set_by_nom %></small></p>
+            <% } %>
+            <% if (user.roles.includes('ADMINISTRATEUR') || user.roles.includes('MEDECIN') || user.roles.includes('SECURITE') || user.roles.includes('ADMIN')) { %>
+            <div class="btn-group w-100">
+              <button class="btn btn-sm btn-success" onclick="changeRoomState(<%= room.id %>, 'IDLE')">LIBRE</button>
+              <button class="btn btn-sm btn-danger" onclick="changeRoomState(<%= room.id %>, 'OPERATION')">OPÉRATION</button>
+              <button class="btn btn-sm btn-warning" onclick="changeRoomState(<%= room.id %>, 'CLEANING')">NETTOYAGE</button>
+            </div>
+            <% } %>
+            <% if (user.roles.includes('ADMINISTRATEUR')) { %>
+            <button class="btn btn-sm btn-outline-danger mt-2 w-100" onclick="deleteRoom(<%= room.id %>, '<%= room.code %>')">
+              <i class="bi bi-trash"></i> Supprimer
+            </button>
+            <% } %>
+          </div>
+        </div>
+      </div>
+      <% }); %>
+    </div>
+  </div>
+  <!-- Modal Ajout Salle -->
+  <% if (user.roles.includes('ADMINISTRATEUR')) { %>
+  <div class="modal fade" id="addRoomModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-plus-circle"></i> Ajouter une Salle</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="addRoomForm">
+            <div class="mb-3">
+              <label for="roomCode" class="form-label">Code de la salle *</label>
+              <input type="text" class="form-control" id="roomCode" required 
+                     placeholder="Ex: OP4, CONSULTATION_3, URGENCES_2">
+              <small class="text-muted">Utilisez un nom court et explicite (sans espaces)</small>
+            </div>
+            <div class="mb-3">
+              <label for="roomMode" class="form-label">État initial</label>
+              <select class="form-select" id="roomMode">
+                <option value="IDLE">LIBRE</option>
+                <option value="OPERATION">OPÉRATION</option>
+                <option value="CLEANING">NETTOYAGE</option>
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="addRoom()">
+            <i class="bi bi-save"></i> Créer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    function changeRoomState(roomId, mode) {
+      if (!confirm('Changer l\'état de cette salle ?')) return;
+      fetch('/api/personnel/rooms/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roomId, mode })
+      })
+      .then(res => res.json())
+      .then(result => { 
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur: ' + (result.message || 'Impossible de changer l\'état'));
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Erreur de connexion');
+      });
+    }
+
+    function addRoom() {
+      const code = document.getElementById('roomCode').value.trim();
+      const mode = document.getElementById('roomMode').value;
+      
+      if (!code) {
+        alert('Le code de la salle est requis');
+        return;
+      }
+
+      fetch('/api/personnel/rooms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, mode })
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur: ' + (result.message || 'Impossible de créer la salle'));
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Erreur de connexion');
+      });
+    }
+
+    function deleteRoom(roomId, code) {
+      if (!confirm(`Voulez-vous vraiment supprimer la salle "${code}" ?\n\nCette action est irréversible !`)) return;
+      
+      fetch(`/api/personnel/rooms/${roomId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' }
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur: ' + (result.message || 'Impossible de supprimer la salle'));
+        }
+      })
+      .catch(err => {
+        console.error(err);
+        alert('Erreur de connexion');
+      });
+    }
+  </script>
+</body>
+</html>

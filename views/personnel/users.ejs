@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personnel - <%= appName %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .card { box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); border: none; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar', { user }) %>
+  <div class="container mt-5 pt-4">
+    <h1 class="text-white mb-4"><i class="bi bi-people"></i> Gestion du Personnel</h1>
+    <div class="card">
+      <div class="card-header bg-primary text-white">
+        <i class="bi bi-list"></i> Liste du personnel
+      </div>
+      <div class="card-body p-0">
+        <% if (users && users.length > 0) { %>
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead class="table-light">
+                <tr><th>Nom</th><th>Prénom</th><th>Email</th><th>Rôles</th><th>Département</th><th>Badge</th><th>Statut</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                <% users.forEach(u => { %>
+                <tr>
+                  <td><%= u.nom %></td>
+                  <td><%= u.prenom %></td>
+                  <td><%= u.email || '-' %></td>
+                  <td>
+                    <% if (u.ldap_roles) { %>
+                      <% u.ldap_roles.split(',').forEach(role => { %>
+                        <% if (role === 'ADMINISTRATEUR') { %>
+                          <span class="badge bg-danger me-1"><i class="bi bi-shield-fill-check"></i> <%= role %></span>
+                        <% } else if (role === 'MEDECIN') { %>
+                          <span class="badge bg-primary me-1"><i class="bi bi-heart-pulse"></i> <%= role %></span>
+                        <% } else if (role === 'DIRECTION') { %>
+                          <span class="badge bg-success me-1"><i class="bi bi-bar-chart"></i> <%= role %></span>
+                        <% } else if (role === 'SECURITE') { %>
+                          <span class="badge bg-warning me-1"><i class="bi bi-shield"></i> <%= role %></span>
+                        <% } else { %>
+                          <span class="badge bg-info me-1"><%= role %></span>
+                        <% } %>
+                      <% }); %>
+                    <% } else { %>
+                      <span class="text-muted">-</span>
+                    <% } %>
+                  </td>
+                  <td><%= u.departement || '-' %></td>
+                  <td>
+                    <% if (u.badge_count > 0) { %>
+                      <span class="badge bg-success"><i class="bi bi-credit-card"></i> <%= u.badge_count %></span>
+                    <% } else { %>
+                      <span class="text-muted">Aucun</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (u.statut === 'actif') { %>
+                      <span class="badge bg-success">Actif</span>
+                    <% } else { %>
+                      <span class="badge bg-secondary">Inactif</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <a href="/personnel/users/<%= u.id %>" class="btn btn-sm btn-primary"><i class="bi bi-eye"></i> Voir</a>
+                    <% if (user.roles.includes('ADMINISTRATEUR')) { %>
+                      <button class="btn btn-sm btn-success" onclick="manageBadge(<%= u.id %>, '<%= u.prenom %> <%= u.nom %>')">
+                        <i class="bi bi-credit-card"></i> Badge
+                      </button>
+                    <% } %>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="alert alert-info m-3"><i class="bi bi-info-circle"></i> Aucun personnel enregistré</div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+  <!-- Modal Gestion Badge -->
+  <div class="modal fade" id="badgeModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-credit-card"></i> Gestion Badge - <span id="userName"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="badgeForm">
+            <input type="hidden" id="userId" name="userId">
+            
+            <div class="mb-3">
+              <label for="badgeUid" class="form-label">Badge ID (UID) *</label>
+              <input type="text" class="form-control" id="badgeUid" required 
+                     placeholder="Ex: A1B2C3D4, 12345678">
+              <small class="text-muted">Entrez l'identifiant unique du badge RFID</small>
+            </div>
+            
+            <div class="mb-3">
+              <label for="badgeStatut" class="form-label">Statut</label>
+              <select class="form-select" id="badgeStatut">
+                <option value="actif">Actif</option>
+                <option value="desactive">Désactivé</option>
+              </select>
+            </div>
+            
+            <div class="alert alert-info">
+              <i class="bi bi-info-circle"></i> 
+              <strong>Note :</strong> Si un badge existe déjà pour cet utilisateur, il sera mis à jour.
+            </div>
+          </form>
+          
+          <div id="currentBadges"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-success" onclick="saveBadge()">
+            <i class="bi bi-save"></i> Enregistrer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let badgeModalInstance;
+    
+    window.addEventListener('DOMContentLoaded', () => {
+      const badgeModalEl = document.getElementById('badgeModal');
+      if (badgeModalEl) {
+        badgeModalInstance = new bootstrap.Modal(badgeModalEl);
+      }
+    });
+    
+    async function manageBadge(userId, userName) {
+      document.getElementById('userId').value = userId;
+      document.getElementById('userName').textContent = userName;
+      document.getElementById('badgeUid').value = '';
+      document.getElementById('badgeStatut').value = 'actif';
+      
+      // Récupérer les badges existants
+      try {
+        const response = await fetch(`/api/personnel/users/${userId}/badges`);
+        const data = await response.json();
+        
+        const badgesDiv = document.getElementById('currentBadges');
+        
+        if (data.badges && data.badges.length > 0) {
+          let html = '<hr><h6>Badges existants :</h6><div class="list-group">';
+          data.badges.forEach(badge => {
+            const statusClass = badge.statut === 'actif' ? 'success' : 'secondary';
+            const statusIcon = badge.statut === 'actif' ? 'check-circle' : 'x-circle';
+            html += `
+              <div class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                  <strong>${badge.badge_uid}</strong><br>
+                  <small class="text-muted">Émis le : ${new Date(badge.issued_at).toLocaleString('fr-FR')}</small>
+                </div>
+                <div>
+                  <span class="badge bg-${statusClass}">
+                    <i class="bi bi-${statusIcon}"></i> ${badge.statut}
+                  </span>
+                  <button class="btn btn-sm btn-danger ms-2" onclick="revokeBadge(${badge.id}, ${userId}, '${userName}')">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          });
+          html += '</div>';
+          badgesDiv.innerHTML = html;
+        } else {
+          badgesDiv.innerHTML = '<hr><p class="text-muted">Aucun badge enregistré</p>';
+        }
+      } catch (error) {
+        console.error('Erreur:', error);
+      }
+      
+      badgeModalInstance.show();
+    }
+    
+    async function saveBadge() {
+      const userId = document.getElementById('userId').value;
+      const badgeUid = document.getElementById('badgeUid').value.trim();
+      const statut = document.getElementById('badgeStatut').value;
+      
+      if (!badgeUid) {
+        alert('Le Badge ID est requis');
+        return;
+      }
+      
+      try {
+        const response = await fetch('/api/personnel/badges', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, badgeUid, statut })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          alert('Badge enregistré avec succès !');
+          badgeModalInstance.hide();
+          location.reload();
+        } else {
+          alert('Erreur : ' + (result.message || 'Impossible d\'enregistrer le badge'));
+        }
+      } catch (error) {
+        console.error('Erreur:', error);
+        alert('Erreur de connexion');
+      }
+    }
+    
+    async function revokeBadge(badgeId, userId, userName) {
+      if (!confirm('Voulez-vous vraiment révoquer ce badge ?')) return;
+      
+      try {
+        const response = await fetch(`/api/personnel/badges/${badgeId}`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          alert('Badge révoqué avec succès !');
+          // Recharger le modal
+          manageBadge(userId, userName);
+        } else {
+          alert('Erreur : ' + (result.message || 'Impossible de révoquer le badge'));
+        }
+      } catch (error) {
+        console.error('Erreur:', error);
+        alert('Erreur de connexion');
+      }
+    }
+  </script>
+</body>
+</html>

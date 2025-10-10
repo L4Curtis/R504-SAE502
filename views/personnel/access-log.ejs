@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Logs d'Accès RFID - Clinique Sécurisée</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .card { box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); border: none; }
+    .log-rfid { background-color: #e3f2fd; }
+    .log-presence { background-color: #f3e5f5; }
+    .badge-uid { font-family: monospace; font-size: 0.85rem; }
+    .filter-section { background: rgba(255,255,255,0.1); border-radius: 0.5rem; padding: 1rem; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar', { user }) %>
+  
+  <div class="container mt-5 pt-4">
+    <!-- En-tête -->
+    <div class="row mb-4">
+      <div class="col">
+        <h1 class="text-white">
+          <i class="bi bi-door-open"></i> Logs d'Accès aux Salles
+        </h1>
+      </div>
+      <div class="col-auto">
+        <div class="filter-section text-white">
+          <label for="room-filter" class="form-label mb-1">
+            <i class="bi bi-funnel"></i> Filtrer par salle :
+          </label>
+          <select class="form-select form-select-sm" id="room-filter" style="min-width: 150px;">
+            <option value="">Toutes les salles</option>
+            <% rooms.forEach(room => { %>
+              <option value="<%= room.code %>" <%= selectedRoom === room.code ? 'selected' : '' %>>
+                <%= room.code %>
+              </option>
+            <% }); %>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Carte principale -->
+    <div class="card">
+      <div class="card-header bg-success text-white">
+        <i class="bi bi-list-check"></i> Historique des accès (RFID + Web)
+      </div>
+      <div class="card-body p-0">
+        <% if (logs && logs.length > 0) { %>
+          <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Date/Heure</th>
+                  <th>Source</th>
+                  <th>Utilisateur</th>
+                  <th>Salle</th>
+                  <th>Action</th>
+                  <th>Badge UID</th>
+                  <th>Résultat</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% logs.forEach(log => { %>
+                <tr class="<%= log.source === 'rfid' ? 'log-rfid' : 'log-presence' %>">
+                  <td>
+                    <small><%= new Date(log.ts).toLocaleString('fr-FR') %></small>
+                  </td>
+                  <td>
+                    <% if (log.source === 'rfid') { %>
+                      <span class="badge bg-primary">
+                        <i class="bi bi-credit-card"></i> RFID
+                      </span>
+                    <% } else { %>
+                      <span class="badge bg-success">
+                        <i class="bi bi-door-open"></i> WEB
+                      </span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <strong><%= log.user_name %></strong>
+                  </td>
+                  <td>
+                    <span class="badge bg-secondary"><%= log.room_code %></span>
+                  </td>
+                  <td>
+                    <small><%= log.action_detail %></small>
+                  </td>
+                  <td>
+                    <% if (log.badge_info && log.badge_info !== '-') { %>
+                      <code class="badge-uid"><%= log.badge_info %></code>
+                    <% } else { %>
+                      <span class="text-muted">-</span>
+                    <% } %>
+                  </td>
+                  <td>
+                    <% if (log.result === 'ALLOWED' || log.result === 'authorized') { %>
+                      <span class="badge bg-success">
+                        <i class="bi bi-check-circle"></i> Autorisé
+                      </span>
+                    <% } else if (log.result === 'denied') { %>
+                      <span class="badge bg-danger">
+                        <i class="bi bi-x-circle"></i> Refusé
+                      </span>
+                    <% } else if (log.result) { %>
+                      <span class="badge bg-warning">
+                        <%= log.result %>
+                      </span>
+                    <% } else { %>
+                      <span class="text-muted">-</span>
+                    <% } %>
+                  </td>
+                </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pagination -->
+          <div class="d-flex justify-content-between align-items-center m-3">
+            <div class="text-muted">
+              <small>
+                <i class="bi bi-info-circle"></i> 
+                Affichage de <%= logs.length %> résultat(s)
+                <span class="ms-2">
+                  🔵 RFID = Badge physique  |  
+                  🟢 WEB = Application web
+                </span>
+              </small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <label for="limit-select" class="form-label mb-0">
+                <small>Résultats par page :</small>
+              </label>
+              <select class="form-select form-select-sm" id="limit-select" style="width: auto;">
+                <option value="50" <%= limit === 50 ? 'selected' : '' %>>50</option>
+                <option value="100" <%= limit === 100 ? 'selected' : '' %>>100</option>
+                <option value="200" <%= limit === 200 ? 'selected' : '' %>>200</option>
+                <option value="500" <%= limit === 500 ? 'selected' : '' %>>500</option>
+              </select>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="alert alert-info m-3">
+            <i class="bi bi-info-circle"></i> Aucun log d'accès pour les critères sélectionnés
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Filtre dynamique par salle (changement auto)
+    document.getElementById('room-filter').addEventListener('change', function() {
+      const room = this.value;
+      const limit = document.getElementById('limit-select').value;
+      const url = new URL(window.location);
+      if (room) {
+        url.searchParams.set('room', room);
+      } else {
+        url.searchParams.delete('room');
+      }
+      url.searchParams.set('limit', limit);
+      window.location.href = url.toString();
+    });
+
+    // Changement dynamique de la limite
+    document.getElementById('limit-select').addEventListener('change', function() {
+      const limit = this.value;
+      const room = document.getElementById('room-filter').value;
+      const url = new URL(window.location);
+      url.searchParams.set('limit', limit);
+      if (room) {
+        url.searchParams.set('room', room);
+      }
+      window.location.href = url.toString();
+    });
+
+    // Auto-refresh toutes les 30 secondes si aucun filtre
+    <% if (!selectedRoom) { %>
+    setTimeout(() => {
+      window.location.reload();
+    }, 30000);
+    <% } %>
+  </script>
+</body>
+</html>

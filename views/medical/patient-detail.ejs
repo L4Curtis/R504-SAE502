@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= patient.prenom %> <%= patient.nom %> - <%= appName %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    .card { box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15); border: none; }
+  </style>
+</head>
+<body>
+  <%- include('../partials/navbar', { user }) %>
+
+  <div class="container mt-5 pt-4">
+    <div class="row mb-4">
+      <div class="col">
+        <h1 class="text-white"><i class="bi bi-person"></i> <%= patient.prenom %> <%= patient.nom %></h1>
+        <p class="text-white-50">IPP: <code><%= patient.ipp %></code></p>
+      </div>
+      <div class="col-auto">
+        <a href="/medical/patients" class="btn btn-secondary">
+          <i class="bi bi-arrow-left"></i> Retour
+        </a>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-4">
+        <div class="card mb-4">
+          <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-info-circle"></i> Informations générales</span>
+            <% if (user.roles.includes('MEDECIN') || user.roles.includes('ADMIN') || user.roles.includes('ADMINISTRATEUR')) { %>
+              <a href="/medical/patients/<%= patient.id %>/edit" class="btn btn-sm btn-warning">
+                <i class="bi bi-pencil"></i>
+              </a>
+            <% } %>
+          </div>
+          <div class="card-body">
+            <p><strong>Nom complet :</strong> <%= patient.prenom %> <%= patient.nom %></p>
+            <p><strong>Date de naissance :</strong> <%= new Date(patient.date_naissance).toLocaleDateString('fr-FR') %></p>
+            <p><strong>Sexe :</strong> 
+              <% if (patient.sexe === 'F') { %>
+                <span class="badge bg-pink">Féminin</span>
+              <% } else if (patient.sexe === 'M') { %>
+                <span class="badge bg-info">Masculin</span>
+              <% } else { %>
+                <span class="badge bg-secondary">Autre</span>
+              <% } %>
+            </p>
+            <p><strong>Contact :</strong> <%= patient.contact || '-' %></p>
+            <p class="mb-0"><strong>Adresse :</strong><br><%= patient.adresse || '-' %></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header bg-success text-white">
+            <i class="bi bi-plus-circle"></i> Actions rapides
+          </div>
+          <div class="card-body">
+            <% if (user.roles.includes('MEDECIN') || user.roles.includes('ADMIN') || user.roles.includes('ADMINISTRATEUR')) { %>
+              <button class="btn btn-primary w-100 mb-2" onclick="showNewEncounterModal()">
+                <i class="bi bi-clipboard-plus"></i> Nouvel épisode
+              </button>
+            <% } %>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-8">
+        <div class="card">
+          <div class="card-header bg-primary text-white">
+            <i class="bi bi-calendar-event"></i> Épisodes médicaux
+          </div>
+          <div class="card-body">
+            <% if (encounters && encounters.length > 0) { %>
+              <div class="list-group">
+                <% encounters.forEach(enc => { %>
+                <div class="list-group-item">
+                  <div class="d-flex w-100 justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                      <h5 class="mb-1">
+                        <span class="badge bg-primary"><%= enc.type.toUpperCase() %></span>
+                        <%= enc.service %>
+                      </h5>
+                      <p class="mb-1">
+                        <small class="text-muted">Début : <%= new Date(enc.start_at).toLocaleString('fr-FR') %></small>
+                      </p>
+                      <p class="mb-1">
+                        <% if (enc.end_at) { %>
+                          <small class="text-muted">Terminé le <%= new Date(enc.end_at).toLocaleString('fr-FR') %></small>
+                          <span class="badge bg-secondary ms-2">Clôturé</span>
+                        <% } else { %>
+                          <span class="badge bg-success">En cours</span>
+                        <% } %>
+                      </p>
+                    </div>
+                    <% if (user.roles.includes('MEDECIN') || user.roles.includes('ADMIN') || user.roles.includes('ADMINISTRATEUR')) { %>
+                      <div class="btn-group-vertical btn-group-sm">
+                        <% if (!enc.end_at) { %>
+                          <button class="btn btn-sm btn-warning" onclick="closeEncounter(<%= enc.id %>)" title="Clôturer">
+                            <i class="bi bi-check-circle"></i> Clôturer
+                          </button>
+                        <% } %>
+                        <button class="btn btn-sm btn-danger" onclick="deleteEncounter(<%= enc.id %>)" title="Supprimer">
+                          <i class="bi bi-trash"></i> Supprimer
+                        </button>
+                      </div>
+                    <% } %>
+                  </div>
+                </div>
+                <% }); %>
+              </div>
+            <% } else { %>
+              <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> Aucun épisode médical enregistré
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nouvel Épisode -->
+  <div class="modal fade" id="newEncounterModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Nouvel Épisode Médical</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="encounterForm">
+            <input type="hidden" name="patient_id" value="<%= patient.id %>">
+            <div class="mb-3">
+              <label for="type" class="form-label">Type *</label>
+              <select class="form-select" name="type" required>
+                <option value="consultation">Consultation</option>
+                <option value="hospitalisation">Hospitalisation</option>
+                <option value="operation">Opération</option>
+                <option value="urgence">Urgence</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="service" class="form-label">Service *</label>
+              <input type="text" class="form-control" name="service" required>
+            </div>
+            <div class="mb-3">
+              <label for="start_at" class="form-label">Date/Heure de début *</label>
+              <input type="datetime-local" class="form-control" name="start_at" required>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="button" class="btn btn-primary" onclick="submitEncounter()">Créer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    function showNewEncounterModal() {
+      new bootstrap.Modal(document.getElementById('newEncounterModal')).show();
+    }
+    
+    function submitEncounter() {
+      const form = document.getElementById('encounterForm');
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData);
+      fetch('/api/medical/encounters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) location.reload();
+        else alert('Erreur lors de la création de l\'épisode');
+      })
+      .catch(() => alert('Erreur lors de la création de l\'épisode'));
+    }
+
+    function closeEncounter(encounterId) {
+      if (!confirm('Voulez-vous vraiment clôturer cet épisode médical ?')) return;
+      
+      fetch(`/api/medical/encounters/${encounterId}/close`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur lors de la clôture de l\'épisode');
+        }
+      })
+      .catch(() => alert('Erreur lors de la clôture de l\'épisode'));
+    }
+
+    function deleteEncounter(encounterId) {
+      if (!confirm('Voulez-vous vraiment supprimer cet épisode médical ? Cette action est irréversible !')) return;
+      
+      fetch(`/api/medical/encounters/${encounterId}/delete`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+      .then(res => res.json())
+      .then(result => {
+        if (result.success) {
+          location.reload();
+        } else {
+          alert('Erreur lors de la suppression de l\'épisode');
+        }
+      })
+      .catch(() => alert('Erreur lors de la suppression de l\'épisode'));
+    }
+  </script>
+</body>
+</html>
